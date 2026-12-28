@@ -22,7 +22,7 @@ An interactive learning handbook and side-by-side Rosetta Stone designed for iOS
   - Layout & Modifier Order Sandbox
   - Recomposition vs. SwiftUI Invalidation Visualizer
   - Coroutines Structured Concurrency Tree
-- **Local Progress Persistence** — completed modules, bookmarked Rosetta Stone entries, check-in scores, and light/dark theme saved in `localStorage` with 1-click JSON export/import
+- **Stateless Browsing** — zero logins, progress trackers, or saved scores; light/dark theme toggle only
 
 ## Local Development
 

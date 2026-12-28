@@ -2,46 +2,25 @@ import React from 'react';
 import {
   ArrowRight,
   BookOpen,
-  CheckCircle2,
   Clock,
   FlaskConical,
-  Star,
   TableProperties,
 } from 'lucide-react';
 import type { PlaygroundId } from '../types';
 import { ALL_MODULES, PLAYGROUND_CATALOG, ROSETTA_ENTRIES, TRACKS } from '../data';
-import { makeCheckInKey, type UserProgress } from '../utils/storage';
 
 interface HomeViewProps {
-  progress: UserProgress;
   onNavigateModule: (moduleId: string) => void;
   onOpenRosetta: () => void;
   onOpenPlayground: (id: PlaygroundId) => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
-  progress,
   onNavigateModule,
   onOpenRosetta,
   onOpenPlayground,
 }) => {
-  const completedSet = new Set(progress.completedModules);
-  const completedCount = ALL_MODULES.filter((m) => completedSet.has(m.id)).length;
-  const totalMinutes = ALL_MODULES.reduce((acc, m) => acc + m.estimatedMinutes, 0);
-
-  const nextUnreadModule =
-    ALL_MODULES.find((m) => !completedSet.has(m.id)) ?? ALL_MODULES[0];
-
-  const totalQuestions = ALL_MODULES.reduce((acc, m) => acc + m.checkIn.length, 0);
-  const totalCorrect = ALL_MODULES.reduce((acc, m) => {
-    const modCorrect = m.checkIn.filter(
-      (q) => progress.checkInAnswers[makeCheckInKey(m.id, q.id)] === q.correctIndex
-    ).length;
-    return acc + modCorrect;
-  }, 0);
-
-  const progressPct =
-    ALL_MODULES.length > 0 ? Math.round((completedCount / ALL_MODULES.length) * 100) : 0;
+  const firstModule = ALL_MODULES[0];
 
   return (
     <div className="page-container page-container--wide">
@@ -54,20 +33,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </p>
 
         <div className="hero__actions">
-          {nextUnreadModule && (
+          {firstModule && (
             <button
               type="button"
               className="btn btn--primary"
-              onClick={() => onNavigateModule(nextUnreadModule.id)}
+              onClick={() => onNavigateModule(firstModule.id)}
             >
               <BookOpen size={16} />
-              <span>
-                {completedCount === 0
-                  ? `Start Module 1: ${nextUnreadModule.shortTitle}`
-                  : completedCount === ALL_MODULES.length
-                  ? `Review Module 1: ${ALL_MODULES[0].shortTitle}`
-                  : `Continue Module ${nextUnreadModule.number}: ${nextUnreadModule.shortTitle}`}
-              </span>
+              <span>Start Module 1: {firstModule.shortTitle}</span>
               <ArrowRight size={15} />
             </button>
           )}
@@ -86,37 +59,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <span>Playgrounds (4)</span>
           </button>
         </div>
-
-        <div className="hero-stats">
-          <div className="hero-stat">
-            <div className="hero-stat__value">
-              {completedCount} / {ALL_MODULES.length}
-            </div>
-            <div className="hero-stat__label">Modules completed</div>
-            <div className="progress-track" aria-hidden="true">
-              <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-            </div>
-          </div>
-
-          <div className="hero-stat">
-            <div className="hero-stat__value">
-              {totalCorrect} / {totalQuestions}
-            </div>
-            <div className="hero-stat__label">Check-ins mastered</div>
-          </div>
-
-          <div className="hero-stat">
-            <div className="hero-stat__value">
-              <Star size={15} className="inline-icon" /> {progress.bookmarkedRosetta.length}
-            </div>
-            <div className="hero-stat__label">Rosetta bookmarks</div>
-          </div>
-
-          <div className="hero-stat">
-            <div className="hero-stat__value">~{totalMinutes} min</div>
-            <div className="hero-stat__label">Full curriculum read</div>
-          </div>
-        </div>
       </section>
 
       <section className="home-section" aria-labelledby="curriculum-heading">
@@ -134,7 +76,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {TRACKS.map((track) => {
             const trackModules = ALL_MODULES.filter((m) => m.track === track.id);
             if (trackModules.length === 0) return null;
-            const trackCompleted = trackModules.filter((m) => completedSet.has(m.id)).length;
 
             return (
               <div key={track.id} className="track-block">
@@ -144,51 +85,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <p className="track-block__desc">{track.description}</p>
                   </div>
                   <span className="track-block__count">
-                    {trackCompleted}/{trackModules.length} done
+                    {trackModules.length} {trackModules.length === 1 ? 'module' : 'modules'}
                   </span>
                 </div>
 
                 <div className="module-list">
-                  {trackModules.map((mod) => {
-                    const isDone = completedSet.has(mod.id);
-                    const modCorrect = mod.checkIn.filter(
-                      (q) => progress.checkInAnswers[makeCheckInKey(mod.id, q.id)] === q.correctIndex
-                    ).length;
+                  {trackModules.map((mod) => (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      className="module-row"
+                      onClick={() => onNavigateModule(mod.id)}
+                    >
+                      <div className="module-row__num">
+                        <span>{String(mod.number).padStart(2, '0')}</span>
+                      </div>
 
-                    return (
-                      <button
-                        key={mod.id}
-                        type="button"
-                        className={`module-row ${isDone ? 'is-completed' : ''}`}
-                        onClick={() => onNavigateModule(mod.id)}
-                      >
-                        <div className="module-row__num">
-                          {isDone ? (
-                            <CheckCircle2 size={18} className="module-row__check" />
-                          ) : (
-                            <span>{String(mod.number).padStart(2, '0')}</span>
-                          )}
-                        </div>
+                      <div className="module-row__main">
+                        <div className="module-row__title">{mod.title}</div>
+                        <div className="module-row__bridge">{mod.iosAnalogueSummary}</div>
+                      </div>
 
-                        <div className="module-row__main">
-                          <div className="module-row__title">{mod.title}</div>
-                          <div className="module-row__bridge">{mod.iosAnalogueSummary}</div>
-                        </div>
-
-                        <div className="module-row__meta">
-                          {modCorrect > 0 && (
-                            <span className="module-row__quiz">
-                              {modCorrect}/{mod.checkIn.length} quiz
-                            </span>
-                          )}
-                          <span className="module-row__time">
-                            <Clock size={12} /> {mod.estimatedMinutes}m
-                          </span>
-                          <ArrowRight size={15} className="module-row__arrow" />
-                        </div>
-                      </button>
-                    );
-                  })}
+                      <div className="module-row__meta">
+                        <span className="module-row__time">
+                          <Clock size={12} /> {mod.estimatedMinutes}m
+                        </span>
+                        <ArrowRight size={15} className="module-row__arrow" />
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
             );

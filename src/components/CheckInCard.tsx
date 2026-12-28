@@ -1,15 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, CircleX, RotateCcw, HelpCircle } from 'lucide-react';
 import type { CheckInQuestion } from '../types';
 import { highlightCodeLines, parseInlineSegments } from '../utils/syntaxHighlight';
-import { makeCheckInKey } from '../utils/storage';
 
 interface CheckInCardProps {
-  moduleId: string;
   questions: CheckInQuestion[];
-  savedAnswers: Record<string, number>;
-  onSelectAnswer: (questionId: string, optionIndex: number) => void;
-  onResetAnswers: () => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
@@ -30,22 +25,13 @@ function renderInlineText(text: string): React.ReactNode {
   });
 }
 
-export const CheckInCard: React.FC<CheckInCardProps> = ({
-  moduleId,
-  questions,
-  savedAnswers,
-  onSelectAnswer,
-  onResetAnswers,
-}) => {
+export const CheckInCard: React.FC<CheckInCardProps> = ({ questions }) => {
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+
   if (questions.length === 0) return null;
 
-  const answeredCount = questions.filter(
-    (q) => savedAnswers[makeCheckInKey(moduleId, q.id)] !== undefined
-  ).length;
-
-  const correctCount = questions.filter(
-    (q) => savedAnswers[makeCheckInKey(moduleId, q.id)] === q.correctIndex
-  ).length;
+  const answeredCount = questions.filter((q) => answers[q.id] !== undefined).length;
+  const correctCount = questions.filter((q) => answers[q.id] === q.correctIndex).length;
 
   return (
     <section className="checkin-section" id="section-checkin" aria-labelledby="checkin-heading">
@@ -69,7 +55,11 @@ export const CheckInCard: React.FC<CheckInCardProps> = ({
               : `${correctCount}/${questions.length} correct`}
           </span>
           {answeredCount > 0 && (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={onResetAnswers}>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setAnswers({})}
+            >
               <RotateCcw size={13} />
               <span>Reset</span>
             </button>
@@ -79,8 +69,7 @@ export const CheckInCard: React.FC<CheckInCardProps> = ({
 
       <div className="checkin-list">
         {questions.map((question, qIndex) => {
-          const key = makeCheckInKey(moduleId, question.id);
-          const selected = savedAnswers[key];
+          const selected = answers[question.id];
           const isAnswered = selected !== undefined;
           const isCorrect = selected === question.correctIndex;
 
@@ -144,7 +133,9 @@ export const CheckInCard: React.FC<CheckInCardProps> = ({
                       role="radio"
                       aria-checked={isThisSelected}
                       className={`checkin-option ${stateClass} ${isThisSelected ? 'is-selected' : ''}`}
-                      onClick={() => onSelectAnswer(question.id, optIdx)}
+                      onClick={() =>
+                        setAnswers((prev) => ({ ...prev, [question.id]: optIdx }))
+                      }
                     >
                       <span className="checkin-option__letter">
                         {OPTION_LETTERS[optIdx] ?? optIdx + 1}

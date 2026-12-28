@@ -1,17 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { PlaygroundId } from './types';
 import { ALL_MODULES, PLAYGROUND_CATALOG, getModuleById } from './data';
-import {
-  DEFAULT_PROGRESS,
-  loadProgress,
-  loadTheme,
-  makeCheckInKey,
-  saveProgress,
-  saveTheme,
-  type AppRoute,
-  type ThemeMode,
-  type UserProgress,
-} from './utils/storage';
+import { loadTheme, saveTheme, type AppRoute, type ThemeMode } from './utils/storage';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { HomeView } from './components/HomeView';
@@ -62,30 +52,19 @@ function routeToHash(route: AppRoute): string {
 }
 
 export const App: React.FC = () => {
-  const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [route, setRoute] = useState<AppRoute>(() => {
     const fromHash = parseHashRoute(window.location.hash);
-    if (fromHash) return fromHash;
-    const saved = loadProgress().lastRoute;
-    if (saved.kind === 'module' && !getModuleById(saved.moduleId)) {
-      return { kind: 'home' };
-    }
-    return saved;
+    return fromHash ?? { kind: 'home' };
   });
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
 
-  // Sync theme to document root & localStorage
+  // Sync theme to document root
   useEffect(() => {
     saveTheme(theme);
   }, [theme]);
-
-  // Persist progress changes
-  useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
 
   // Sync hash changes (browser back/forward)
   useEffect(() => {
@@ -140,10 +119,6 @@ export const App: React.FC = () => {
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
     }
-    setProgress((prev) => ({
-      ...prev,
-      lastRoute: next.kind === 'module' ? { kind: 'module', moduleId: next.moduleId } : next,
-    }));
     const hasAnchor =
       (next.kind === 'module' && Boolean(next.sectionId)) ||
       (next.kind === 'rosetta' && Boolean(next.entryId));
@@ -156,61 +131,6 @@ export const App: React.FC = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  const toggleModuleComplete = useCallback((moduleId: string) => {
-    setProgress((prev) => {
-      const exists = prev.completedModules.includes(moduleId);
-      const completedModules = exists
-        ? prev.completedModules.filter((id) => id !== moduleId)
-        : [...prev.completedModules, moduleId];
-      return { ...prev, completedModules };
-    });
-  }, []);
-
-  const toggleRosettaBookmark = useCallback((entryId: string) => {
-    setProgress((prev) => {
-      const exists = prev.bookmarkedRosetta.includes(entryId);
-      const bookmarkedRosetta = exists
-        ? prev.bookmarkedRosetta.filter((id) => id !== entryId)
-        : [...prev.bookmarkedRosetta, entryId];
-      return { ...prev, bookmarkedRosetta };
-    });
-  }, []);
-
-  const selectCheckInAnswer = useCallback(
-    (moduleId: string, questionId: string, optionIndex: number) => {
-      const key = makeCheckInKey(moduleId, questionId);
-      setProgress((prev) => ({
-        ...prev,
-        checkInAnswers: {
-          ...prev.checkInAnswers,
-          [key]: optionIndex,
-        },
-      }));
-    },
-    []
-  );
-
-  const resetModuleCheckIn = useCallback((moduleId: string) => {
-    const prefix = `${moduleId}::`;
-    setProgress((prev) => {
-      const nextAnswers: Record<string, number> = {};
-      for (const [k, v] of Object.entries(prev.checkInAnswers)) {
-        if (!k.startsWith(prefix)) {
-          nextAnswers[k] = v;
-        }
-      }
-      return { ...prev, checkInAnswers: nextAnswers };
-    });
-  }, []);
-
-  const handleImportProgress = useCallback((imported: UserProgress) => {
-    setProgress(imported);
-  }, []);
-
-  const handleResetProgress = useCallback(() => {
-    setProgress({ ...DEFAULT_PROGRESS, lastRoute: route });
-  }, [route]);
-
   const activeModule =
     route.kind === 'module' ? getModuleById(route.moduleId) ?? ALL_MODULES[0] : null;
 
@@ -218,8 +138,6 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <Sidebar
         route={route}
-        completedModules={progress.completedModules}
-        bookmarkedCount={progress.bookmarkedRosetta.length}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNavigate={navigate}
@@ -229,18 +147,14 @@ export const App: React.FC = () => {
         <Header
           route={route}
           theme={theme}
-          progress={progress}
           onToggleTheme={toggleTheme}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenCommandPalette={() => setCmdPaletteOpen(true)}
-          onImportProgress={handleImportProgress}
-          onResetProgress={handleResetProgress}
         />
 
         <main className="app-content">
           {route.kind === 'home' && (
             <HomeView
-              progress={progress}
               onNavigateModule={(moduleId) => navigate({ kind: 'module', moduleId })}
               onOpenRosetta={() => navigate({ kind: 'rosetta' })}
               onOpenPlayground={(playgroundId) => navigate({ kind: 'playgrounds', playgroundId })}
@@ -251,11 +165,6 @@ export const App: React.FC = () => {
             <ModuleView
               module={activeModule}
               initialSectionId={route.sectionId}
-              isCompleted={progress.completedModules.includes(activeModule.id)}
-              onToggleComplete={toggleModuleComplete}
-              checkInAnswers={progress.checkInAnswers}
-              onSelectCheckInAnswer={selectCheckInAnswer}
-              onResetCheckIn={resetModuleCheckIn}
               onNavigateModule={(moduleId, sectionId) =>
                 navigate({ kind: 'module', moduleId, sectionId })
               }
@@ -265,8 +174,6 @@ export const App: React.FC = () => {
 
           {route.kind === 'rosetta' && (
             <RosettaStone
-              bookmarkedIds={progress.bookmarkedRosetta}
-              onToggleBookmark={toggleRosettaBookmark}
               onNavigateModule={(moduleId) => navigate({ kind: 'module', moduleId })}
               initialEntryId={route.entryId}
               initialCategory={route.category}

@@ -1,20 +1,11 @@
 import React from 'react';
-import {
-  CheckCircle2,
-  FlaskConical,
-  Home,
-  Star,
-  TableProperties,
-  X,
-} from 'lucide-react';
+import { FlaskConical, Home, TableProperties, X } from 'lucide-react';
 import type { PlaygroundId } from '../types';
 import { ALL_MODULES, ROSETTA_ENTRIES, TRACKS } from '../data';
 import type { AppRoute } from '../utils/storage';
 
 interface SidebarProps {
   route: AppRoute;
-  completedModules: string[];
-  bookmarkedCount: number;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
   onNavigate: (route: AppRoute) => void;
@@ -22,17 +13,10 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({
   route,
-  completedModules,
-  bookmarkedCount,
   isOpenMobile,
   onCloseMobile,
   onNavigate,
 }) => {
-  const completedSet = new Set(completedModules);
-  const completedCount = ALL_MODULES.filter((m) => completedSet.has(m.id)).length;
-  const pct =
-    ALL_MODULES.length > 0 ? Math.round((completedCount / ALL_MODULES.length) * 100) : 0;
-
   const go = (next: AppRoute) => {
     onNavigate(next);
     onCloseMobile();
@@ -94,15 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <TableProperties size={15} />
               <span className="nav-item__label">Rosetta Stone</span>
-              <span className="nav-item__badge">
-                {bookmarkedCount > 0 ? (
-                  <span className="nav-item__star">
-                    <Star size={10} fill="currentColor" /> {bookmarkedCount}
-                  </span>
-                ) : (
-                  ROSETTA_ENTRIES.length
-                )}
-              </span>
+              <span className="nav-item__badge">{ROSETTA_ENTRIES.length}</span>
             </button>
 
             <button
@@ -123,18 +99,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </nav>
 
-          <div className="sidebar__progress">
-            <div className="sidebar__progress-head">
-              <span>Curriculum progress</span>
-              <strong>
-                {completedCount}/{ALL_MODULES.length}
-              </strong>
-            </div>
-            <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${pct}%` }} />
-            </div>
-          </div>
-
           <nav className="sidebar__tracks" aria-label="Curriculum modules">
             {TRACKS.map((track) => {
               const mods = ALL_MODULES.filter((m) => m.track === track.id);
@@ -145,24 +109,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="sidebar__track-title">{track.shortLabel}</div>
                   {mods.map((mod) => {
                     const isActive = route.kind === 'module' && route.moduleId === mod.id;
-                    const isDone = completedSet.has(mod.id);
 
                     return (
                       <button
                         key={mod.id}
                         type="button"
-                        className={`nav-module ${isActive ? 'is-active' : ''} ${
-                          isDone ? 'is-completed' : ''
-                        }`}
+                        className={`nav-module ${isActive ? 'is-active' : ''}`}
                         onClick={() => go({ kind: 'module', moduleId: mod.id })}
                         aria-current={isActive ? 'page' : undefined}
                       >
                         <span className="nav-module__num">
-                          {isDone ? (
-                            <CheckCircle2 size={14} className="nav-module__check" />
-                          ) : (
-                            String(mod.number).padStart(2, '0')
-                          )}
+                          {String(mod.number).padStart(2, '0')}
                         </span>
                         <span className="nav-module__title">{mod.shortTitle}</span>
                       </button>

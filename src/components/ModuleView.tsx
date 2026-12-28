@@ -4,15 +4,12 @@ import {
   ArrowLeft,
   ArrowRight,
   Brain,
-  CheckCircle2,
-  Circle,
   Clock,
   GitBranch,
   Lightbulb,
 } from 'lucide-react';
 import type { CalloutBlock, LessonModule, PlaygroundId } from '../types';
 import { TRACKS, getAdjacentModules } from '../data';
-import { makeCheckInKey } from '../utils/storage';
 import { CodeComparison } from './CodeComparison';
 import { CheckInCard } from './CheckInCard';
 import { PlaygroundHost } from './PlaygroundHost';
@@ -20,11 +17,6 @@ import { PlaygroundHost } from './PlaygroundHost';
 interface ModuleViewProps {
   module: LessonModule;
   initialSectionId?: string;
-  isCompleted: boolean;
-  onToggleComplete: (moduleId: string) => void;
-  checkInAnswers: Record<string, number>;
-  onSelectCheckInAnswer: (moduleId: string, questionId: string, optionIndex: number) => void;
-  onResetCheckIn: (moduleId: string) => void;
   onNavigateModule: (moduleId: string, sectionId?: string) => void;
   onOpenPlayground: (playgroundId: PlaygroundId) => void;
 }
@@ -78,11 +70,6 @@ function calloutKindLabel(kind: CalloutBlock['kind']): string {
 export const ModuleView: React.FC<ModuleViewProps> = ({
   module,
   initialSectionId,
-  isCompleted,
-  onToggleComplete,
-  checkInAnswers,
-  onSelectCheckInAnswer,
-  onResetCheckIn,
   onNavigateModule,
   onOpenPlayground,
 }) => {
@@ -135,13 +122,6 @@ export const ModuleView: React.FC<ModuleViewProps> = ({
     return () => observer.disconnect();
   }, [module.id, module.sections]);
 
-  const answeredCheckIns = module.checkIn.filter(
-    (q) => checkInAnswers[makeCheckInKey(module.id, q.id)] !== undefined
-  ).length;
-  const correctCheckIns = module.checkIn.filter(
-    (q) => checkInAnswers[makeCheckInKey(module.id, q.id)] === q.correctIndex
-  ).length;
-
   const scrollToDomId = (domId: string, secKey: string) => {
     const el = document.getElementById(domId);
     if (el) {
@@ -165,16 +145,6 @@ export const ModuleView: React.FC<ModuleViewProps> = ({
               <Clock size={13} />
               {module.estimatedMinutes} min read
             </span>
-            {answeredCheckIns > 0 && (
-              <>
-                <span className="module-meta-dot" aria-hidden="true">
-                  ·
-                </span>
-                <span className="module-quiz-stat">
-                  Check-in {correctCheckIns}/{module.checkIn.length}
-                </span>
-              </>
-            )}
           </div>
 
           <h1 className="module-title">{module.title}</h1>
@@ -260,36 +230,7 @@ export const ModuleView: React.FC<ModuleViewProps> = ({
           ))}
         </div>
 
-        <CheckInCard
-          moduleId={module.id}
-          questions={module.checkIn}
-          savedAnswers={checkInAnswers}
-          onSelectAnswer={(qId, optIdx) => onSelectCheckInAnswer(module.id, qId, optIdx)}
-          onResetAnswers={() => onResetCheckIn(module.id)}
-        />
-
-        <div className={`module-complete-bar ${isCompleted ? 'is-completed' : ''}`}>
-          <div>
-            <div className="module-complete-bar__title">
-              {isCompleted
-                ? `Module ${module.number} completed`
-                : `Finished reading Module ${module.number}?`}
-            </div>
-            <p className="module-complete-bar__sub">
-              {isCompleted
-                ? 'Tracked in your local progress. You can toggle this anytime.'
-                : 'Mark this module complete to track your progress across all tracks.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            className={`btn ${isCompleted ? 'btn--completed' : 'btn--primary'}`}
-            onClick={() => onToggleComplete(module.id)}
-          >
-            {isCompleted ? <CheckCircle2 size={16} /> : <Circle size={16} />}
-            <span>{isCompleted ? 'Completed' : 'Mark as completed'}</span>
-          </button>
-        </div>
+        <CheckInCard key={module.id} questions={module.checkIn} />
 
         <nav className="module-pager" aria-label="Module pagination">
           {prev ? (
@@ -355,17 +296,6 @@ export const ModuleView: React.FC<ModuleViewProps> = ({
               </li>
             )}
           </ul>
-
-          <div className="module-toc__actions">
-            <button
-              type="button"
-              className={`toc-complete-btn ${isCompleted ? 'is-completed' : ''}`}
-              onClick={() => onToggleComplete(module.id)}
-            >
-              {isCompleted ? <CheckCircle2 size={14} /> : <Circle size={14} />}
-              <span>{isCompleted ? 'Completed' : 'Mark complete'}</span>
-            </button>
-          </div>
         </div>
       </aside>
     </div>

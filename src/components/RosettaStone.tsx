@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   Search,
-  Star,
   X,
 } from 'lucide-react';
 import type { RosettaCategory, RosettaEntry } from '../types';
@@ -29,22 +28,18 @@ function renderInlineText(text: string): React.ReactNode {
 }
 
 interface RosettaStoneProps {
-  bookmarkedIds: string[];
-  onToggleBookmark: (entryId: string) => void;
   onNavigateModule: (moduleId: string) => void;
   initialEntryId?: string;
   initialCategory?: string;
 }
 
 export const RosettaStone: React.FC<RosettaStoneProps> = ({
-  bookmarkedIds,
-  onToggleBookmark,
   onNavigateModule,
   initialEntryId,
   initialCategory,
 }) => {
   const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<RosettaCategory | 'All' | 'Bookmarked'>(
+  const [selectedCategory, setSelectedCategory] = useState<RosettaCategory | 'All'>(
     (initialCategory as RosettaCategory) || 'All'
   );
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() =>
@@ -72,8 +67,6 @@ export const RosettaStone: React.FC<RosettaStoneProps> = ({
     return map;
   }, []);
 
-  const bookmarkSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
-
   const availableCategories = useMemo(() => {
     const present = new Set(ROSETTA_ENTRIES.map((e) => e.category));
     return ROSETTA_CATEGORIES.filter((c) => present.has(c));
@@ -82,14 +75,7 @@ export const RosettaStone: React.FC<RosettaStoneProps> = ({
   const filteredEntries = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
     return ROSETTA_ENTRIES.filter((entry) => {
-      if (selectedCategory === 'Bookmarked' && !bookmarkSet.has(entry.id)) {
-        return false;
-      }
-      if (
-        selectedCategory !== 'All' &&
-        selectedCategory !== 'Bookmarked' &&
-        entry.category !== selectedCategory
-      ) {
+      if (selectedCategory !== 'All' && entry.category !== selectedCategory) {
         return false;
       }
       if (!trimmed) return true;
@@ -107,7 +93,7 @@ export const RosettaStone: React.FC<RosettaStoneProps> = ({
         .toLowerCase();
       return haystack.includes(trimmed);
     });
-  }, [query, selectedCategory, bookmarkSet]);
+  }, [query, selectedCategory]);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -219,15 +205,6 @@ export const RosettaStone: React.FC<RosettaStoneProps> = ({
             All ({ROSETTA_ENTRIES.length})
           </button>
 
-          <button
-            type="button"
-            className={`filter-chip ${selectedCategory === 'Bookmarked' ? 'is-active' : ''}`}
-            onClick={() => setSelectedCategory('Bookmarked')}
-          >
-            <Star size={12} />
-            <span>Bookmarked ({bookmarkedIds.length})</span>
-          </button>
-
           {availableCategories.map((cat) => (
             <button
               key={cat}
@@ -247,11 +224,7 @@ export const RosettaStone: React.FC<RosettaStoneProps> = ({
 
       {filteredEntries.length === 0 ? (
         <div className="empty-state">
-          <p>
-            {selectedCategory === 'Bookmarked' && bookmarkedIds.length === 0
-              ? 'No bookmarked entries yet. Star any mapping to keep it pinned here for quick reference.'
-              : 'No mappings match your filter. Try a broader search term or switch back to All.'}
-          </p>
+          <p>No mappings match your filter. Try a broader search term or switch back to All.</p>
           <button
             type="button"
             className="btn btn--secondary btn--sm"
@@ -271,13 +244,11 @@ export const RosettaStone: React.FC<RosettaStoneProps> = ({
             <span className="col-ios">UIKit</span>
             <span className="col-android">Jetpack Compose</span>
             <span className="col-android">Legacy Views</span>
-            <span className="col-actions">Save</span>
           </div>
 
           <div className="rosetta-table__body">
             {filteredEntries.map((entry) => {
               const isExpanded = Boolean(expandedIds[entry.id]);
-              const isBookmarked = bookmarkSet.has(entry.id);
               const modInfo = moduleLookup.get(entry.moduleId);
 
               return (
@@ -337,23 +308,6 @@ export const RosettaStone: React.FC<RosettaStoneProps> = ({
                         </code>
                       </div>
                     </button>
-
-                    <div className="rosetta-cell rosetta-cell--actions">
-                      <button
-                        type="button"
-                        className={`bookmark-btn ${isBookmarked ? 'is-bookmarked' : ''}`}
-                        onClick={() => onToggleBookmark(entry.id)}
-                        aria-label={
-                          isBookmarked
-                            ? `Remove ${entry.concept} from bookmarks`
-                            : `Bookmark ${entry.concept}`
-                        }
-                        aria-pressed={isBookmarked}
-                        title={isBookmarked ? 'Bookmarked' : 'Bookmark for quick reference'}
-                      >
-                        <Star size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
-                      </button>
-                    </div>
                   </div>
 
                   {isExpanded && (
